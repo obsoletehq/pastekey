@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Paste Key Vault</title>
+    <link rel="icon" type="image/png" href="icons/icon-48.png" />
+    <link rel="stylesheet" href="vault.css" />
+  </head>
+  <body>
+    <main class="container">
+      <section class="hero">
+        <h1>Your pasted keys, caught locally.</h1>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch theme" title="Switch theme"></button>
+      </section>
+
+      <section class="toolbar" aria-label="Filter saved entries">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="112" cy="112" r="80" />
+            <line x1="168.57" y1="168.57" x2="224" y2="224" />
+          </svg>
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="Search website, label, or value... 0 saved."
+            aria-label="Search saved entries"
+            autocomplete="off"
+          />
+        </div>
+      </section>
+
+      <ul id="entries-list" class="entries-list"></ul>
+      <div id="empty-state" class="empty-state" hidden>
+        No saved API keys yet. Paste an API key into any webpage field and it will show up here.
+      </div>
+    </main>
+
+    <script src="vault.js"></script>
+  </body>
+</html>
