@@ -11,7 +11,18 @@
     <main class="container">
       <section class="hero">
         <h1>Your pasted keys, caught locally.</h1>
-        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch theme" title="Switch theme"></button>
+        <div class="hero-actions">
+          <input id="import-input" type="file" accept=".csv,.json,text/csv,application/json" hidden />
+          <button id="import-btn" class="icon-btn" type="button" aria-label="Import CSV or JSON" title="Import CSV or JSON"></button>
+          <div class="export-wrap">
+            <button id="export-btn" class="icon-btn" type="button" aria-label="Export" title="Export" aria-haspopup="menu" aria-expanded="false"></button>
+            <div id="export-menu" class="menu" role="menu" hidden>
+              <button class="menu-item" data-format="csv" type="button" role="menuitem">Export .csv</button>
+              <button class="menu-item" data-format="json" type="button" role="menuitem">Export .json</button>
+            </div>
+          </div>
+          <button id="theme-toggle" class="icon-btn" type="button" aria-label="Switch theme" title="Switch theme"></button>
+        </div>
       </section>
 
       <section class="toolbar" aria-label="Filter saved entries">
@@ -24,7 +35,7 @@
             id="search-input"
             class="search-input"
             type="search"
-            placeholder="Search website, label, or value... 0 saved."
+            placeholder="Search website, login, or value... 0 saved."
             aria-label="Search saved entries"
             autocomplete="off"
           />
@@ -33,10 +44,11 @@
 
       <ul id="entries-list" class="entries-list"></ul>
       <div id="empty-state" class="empty-state" hidden>
-        No saved API keys yet. Paste an API key into any webpage field and it will show up here.
+        No saved keys or passwords yet. Paste an API key or sign in on any website and it will show up here.
       </div>
     </main>
 
+    <script src="io.js"></script>
     <script src="vault.js"></script>
   </body>
 </html>

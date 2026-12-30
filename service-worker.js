@@ -2,6 +2,7 @@ importScripts("detector.js");
 
 const STORAGE_KEY = "entries";
 const COPY_SOURCES_KEY = "copiedSources";
+const LOGIN_HINTS_KEY = "loginHints";
 const MAX_COPY_SOURCES = 25;
 
 async function getEntries() {
@@ -33,6 +34,22 @@ async function findCopySource(value) {
   return sources.find((item) => item.value === value) || null;
 }
 
+async function recordLoginHint(hostname, login) {
+  if (!hostname || !login) return;
+  const data = await chrome.storage.session.get(LOGIN_HINTS_KEY);
+  const hints = data[LOGIN_HINTS_KEY] && typeof data[LOGIN_HINTS_KEY] === "object"
+    ? data[LOGIN_HINTS_KEY]
+    : {};
+  hints[hostname] = String(login).trim();
+  await chrome.storage.session.set({ [LOGIN_HINTS_KEY]: hints });
+}
+
+async function getLoginHint(hostname) {
+  if (!hostname) return "";
+  const data = await chrome.storage.session.get(LOGIN_HINTS_KEY);
+  return data[LOGIN_HINTS_KEY]?.[hostname] || "";
+}
+
 async function clearBadge() {
   await chrome.action.setBadgeText({ text: "" });
 }
@@ -44,36 +61,62 @@ async function saveEntry(rawEntry) {
 
   const entries = await getEntries();
   const value = rawEntry.value;
-  const copiedFrom = await findCopySource(value);
-  const hostname = copiedFrom?.hostname || String(rawEntry.hostname || "unknown");
-  const url = copiedFrom ? copiedFrom.url : String(rawEntry.url || "");
+  const kind = rawEntry.kind === "password" ? "password" : "api_key";
 
-  const existingIndex = entries.findIndex(
-    (item) =>
+  let hostname = String(rawEntry.hostname || "unknown");
+  let url = String(rawEntry.url || "");
+  let login = "";
+  let copiedFrom = null;
+
+  if (kind === "password") {
+    login = String(rawEntry.login || "").trim() || (await getLoginHint(hostname));
+  } else {
+    copiedFrom = await findCopySource(value);
+    if (copiedFrom) {
+      hostname = copiedFrom.hostname;
+      url = copiedFrom.url;
+    }
+  }
+
+  const existingIndex = entries.findIndex((item) => {
+    const itemKind = item.kind === "password" ? "password" : "api_key";
+    if (itemKind !== kind) return false;
+    if (kind === "password") {
+      if (item.hostname !== hostname) return false;
+      return login ? item.login === login || item.value === value : item.value === value;
+    }
+    return (
       item.value === value &&
       (item.hostname === hostname ||
         (copiedFrom && String(item.hostname || "").startsWith("search (")))
-  );
+    );
+  });
 
   let isDuplicate = false;
   if (existingIndex !== -1) {
     isDuplicate = true;
     entries[existingIndex] = {
       ...entries[existingIndex],
+      kind,
+      value,
       hostname,
+      login: login || entries[existingIndex].login || "",
       url: url || entries[existingIndex].url,
       label: rawEntry.label || entries[existingIndex].label,
       createdAt: rawEntry.createdAt || Date.now()
     };
   } else {
-    entries.unshift({
+    const entry = {
       id: crypto.randomUUID(),
+      kind,
       value,
-      label: String(rawEntry.label || "API Key"),
+      label: String(rawEntry.label || (kind === "password" ? "Password" : "API Key")),
       hostname,
       url,
       createdAt: Number(rawEntry.createdAt) || Date.now()
-    });
+    };
+    if (kind === "password" && login) entry.login = login;
+    entries.unshift(entry);
   }
 
   await chrome.storage.local.set({ [STORAGE_KEY]: entries });
@@ -90,6 +133,7 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
 
   try {
     await saveEntry({
+      kind: "api_key",
       value: match.value,
       label: match.label,
       hostname: match.hostname,
@@ -115,28 +159,28 @@ chrome.action.onClicked.addListener(async () => {
   await chrome.tabs.create({ url });
 });
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type === "RECORD_COPY") {
-    (async () => {
-      try {
-        await recordCopySource(message.source);
-        sendResponse({ ok: true });
-      } catch (err) {
-        sendResponse({ ok: false, error: err?.message || "Record failed" });
-      }
-    })();
-    return true;
-  }
+const MESSAGE_HANDLERS = {
+  RECORD_COPY: async (message) => {
+    await recordCopySource(message.source);
+    return { ok: true };
+  },
+  RECORD_LOGIN: async (message) => {
+    await recordLoginHint(message.hostname, message.login);
+    return { ok: true };
+  },
+  SAVE_SECRET: (message) => saveEntry(message.entry)
+};
 
-  if (message?.type !== "SAVE_SECRET") return false;
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  const handler = MESSAGE_HANDLERS[message?.type];
+  if (!handler) return false;
 
   (async () => {
     try {
-      const result = await saveEntry(message.entry);
-      sendResponse(result);
+      sendResponse(await handler(message));
     } catch (err) {
-      console.error("Paste Key Vault: save failed", err);
-      sendResponse({ saved: false, error: err?.message || "Save failed" });
+      console.error(`Paste Key Vault: ${message.type} failed`, err);
+      sendResponse({ saved: false, ok: false, error: err?.message || "Request failed" });
     }
   })();
 

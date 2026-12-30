@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Paste Key Vault",
   "version": "1.1.0",
-  "description": "Detects API keys when pasted on a webpage or searched in the address bar, saves them locally, and redirects search tabs to your vault.",
+  "description": "Detects pasted/searched API keys and typed passwords with logins, saves them locally, and lets you view and copy them.",
   "permissions": ["storage", "tabs", "webNavigation"],
   "icons": {
     "16": "icons/icon-16.png",
